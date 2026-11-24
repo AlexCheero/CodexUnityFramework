@@ -33,6 +33,11 @@ namespace CodexFramework.Scenes
         public static event Action<string> SceneLoadStarted;
         public static event Action<string> SceneLoadCompleted;
         public static Func<string, bool> PreparesContentAfterActivation { get; set; }
+        /// <summary>
+        /// While true for the loading scene, a scene that has finished loading in the background stays inactive,
+        /// so its Awake/Start and the old scene's unload don't hitch whatever is still playing on screen.
+        /// </summary>
+        public static Func<string, bool> HoldsActivation { get; set; }
 
         // In-assembly extension point (compile-time, zero cost if unimplemented).
         static partial void OnSceneLoadStarted(string name);
@@ -89,6 +94,7 @@ namespace CodexFramework.Scenes
                 Cursor.visible = true;
                 yield return new WaitUntil(() => loadingScreen.ContinueRequested);
             }
+            while (HoldsActivation?.Invoke(levelName) == true) yield return null;
             asyncOp.allowSceneActivation = true;
             asyncOp.completed += _ =>
             {

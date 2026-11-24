@@ -59,6 +59,8 @@ namespace CodexFramework.Scenes
                     Cursor.visible = true;
                     await UniTask.WaitUntil(() => loadingScreen.ContinueRequested, cancellationToken: cancellationToken);
                 }
+                while (HoldsActivation?.Invoke(levelName) == true)
+                    await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
                 asyncOp.allowSceneActivation = true;
                 await asyncOp.ToUniTask(cancellationToken: cancellationToken);
 
