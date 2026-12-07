@@ -125,6 +125,11 @@ namespace CodexFramework.Saves
 
         public static void Save(TSaveData data)
         {
+#if UNITY_EDITOR
+            // Edit-mode tests and tools swap throwaway profiles in, and profile changes autosave: outside play mode only
+            // a configured test folder may be written, never the player's real save.
+            if (_directory == null && !Application.isPlaying) return;
+#endif
             _meta = new TSaveData().Persistence;
             _saves ??= new();
             data.StampSaveTime();
