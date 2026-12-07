@@ -3,6 +3,8 @@ using System.IO;
 using System.Reflection;
 using CodexFramework.Utils;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -47,7 +49,8 @@ namespace CodexFramework.Gameplay.UI
         private string[] _tooltipTexts = Array.Empty<string>();
         [SerializeField, Min(0.05f)]
         private float _tooltipChangeDelay = 5.0f;
-        [SerializeField] private Button _continueButton;
+        [Tooltip("Caption shown once loading completes; any key, mouse or gamepad button continues.")]
+        [SerializeField] private GameObject _continuePrompt;
 
         private Sprite[] _bgSprites;
         private string _destinationScene;
@@ -64,6 +67,7 @@ namespace CodexFramework.Gameplay.UI
         private bool _failed;
         private bool _ready;
         public bool ContinueRequested { get; private set; }
+        public bool AwaitingContinue => _ready && !_failed && !ContinueRequested;
 
         public float Progress { get; private set; }
 
@@ -80,7 +84,6 @@ namespace CodexFramework.Gameplay.UI
             _initialized = true;
             _failureTextAccessor = ResolveLoadingText(_failureText);
             _tooltipTextAccessor = ResolveLoadingText(_tooltipText);
-            _continueButton.onClick.AddListener(Continue);
         }
 
         private void OnEnable() => BeginLoading();
@@ -109,7 +112,7 @@ namespace CodexFramework.Gameplay.UI
             _failed = false;
             _ready = false;
             ContinueRequested = false;
-            _continueButton.gameObject.SetActive(false);
+            _continuePrompt.SetActive(false);
             _failureText.gameObject.SetActive(false);
             Progress = 0f;
             SetProgress(0f);
@@ -133,7 +136,7 @@ namespace CodexFramework.Gameplay.UI
         {
             EnsureInitialized();
             _failed = true;
-            _continueButton.gameObject.SetActive(false);
+            _continuePrompt.SetActive(false);
             _failureText.gameObject.SetActive(true);
             _failureTextAccessor.Text = message;
             _tooltipText.gameObject.SetActive(false);
@@ -143,19 +146,19 @@ namespace CodexFramework.Gameplay.UI
         {
             SetProgress(1f);
             _ready = true;
-            _continueButton.gameObject.SetActive(true);
-            _continueButton.Select();
+            _continuePrompt.SetActive(true);
         }
 
         public void Continue()
         {
             if (!_ready || _failed || ContinueRequested) return;
             ContinueRequested = true;
-            _continueButton.gameObject.SetActive(false);
+            _continuePrompt.SetActive(false);
         }
 
         void Update()
         {
+            if (AwaitingContinue && AnyButtonPressed()) Continue();
             _loadingChangeBGCD -= Time.unscaledDeltaTime;
             _tooltipChangeCD -= Time.unscaledDeltaTime;
 
@@ -169,6 +172,15 @@ namespace CodexFramework.Gameplay.UI
                 ChangeTooltip();
                 _tooltipChangeCD = Mathf.Max(0.05f, _tooltipChangeDelay);
             }
+        }
+
+        private static bool AnyButtonPressed()
+        {
+            foreach (var device in InputSystem.devices)
+                foreach (var control in device.allControls)
+                    if (control is ButtonControl button && button.wasPressedThisFrame)
+                        return true;
+            return false;
         }
 
         private void ChangeBackground()
